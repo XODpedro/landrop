@@ -21,6 +21,23 @@ No cloud, no cables, no accounts. Windows, macOS and Linux.
 - **Fast.** Files go directly over your local network at full Wi-Fi or cable speed. A 1 GB video takes seconds, not minutes.
 - **Private.** Nothing goes through the internet. There is no server, no sign-up and no tracking.
 
+## Screenshots
+
+<p align="center"><img src="docs/desktop.png" alt="LAN Drop window with a computer and a phone connected" width="820"></p>
+
+<table>
+<tr>
+<td width="62%"><img src="docs/accept.png" alt="Accepting files from another computer"></td>
+<td width="38%"><img src="docs/phone.png" alt="The phone page in the browser"></td>
+</tr>
+<tr>
+<td align="center"><sub>Nothing arrives until you accept</sub></td>
+<td align="center"><sub>Your phone, in the browser</sub></td>
+</tr>
+</table>
+
+<sub>Screenshots from a test run with two computers and an iPhone.</sub>
+
 ## Download
 
 Get the latest version from [Releases](https://github.com/XODpedro/landrop/releases/latest):
