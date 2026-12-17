@@ -1,0 +1,171 @@
+'use strict';
+const { app, BrowserWindow, ipcMain, shell, dialog, session, Notification } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const crypto = require('crypto');
+const QRCode = require('qrcode');
+const { Discovery } = require('./core/discovery');
+const { TransferServer } = require('./core/server');
+const { send, probe } = require('./core/client');
+const { lanAddresses, platformName } = require('./core/util');
+
+const BG = '#0d0e0e';
+const UDP_PORT = 47820, TCP_PORT = 47821;
+let win = null, disc = null, srv = null, me = null, settings = null;
+const pendingOffers = new Map();   // offer id -> resolve(accept)
+const outgoing = new Map();        // transfer id -> AbortController
+
+// A second profile (for testing two copies on one machine).
+if (process.env.LANDROP_PROFILE) app.setPath('userData', path.resolve(process.env.LANDROP_PROFILE));
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+
+/* ---------- settings ---------- */
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+function loadSettings() {
+  let s = {};
+  try { s = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch {}
+  if (!s.id) s.id = crypto.randomUUID();
+  if (!s.name) s.name = defaultName();
+  if (!s.folder) s.folder = path.join(app.getPath('downloads'), 'LAN Drop');
+  return s;
+}
+function saveSettings() { try { fs.mkdirSync(path.dirname(settingsFile()), { recursive: true }); fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); } catch {} }
+function defaultName() {
+  const user = os.userInfo().username || '';
+  const kind = process.platform === 'darwin' ? 'Mac' : process.platform === 'win32' ? 'PC' : 'Linux';
+  const host = os.hostname().replace(/\.local$/, '');
+  // "LAPTOP-6RIHA6CR" says nothing; "paand's PC" does.
+  return /^(desktop|laptop)-[a-z0-9]+$/i.test(host) || !host ? `${user ? user + "'s " : ''}${kind}` : host;
+}
+
+/* ---------- window ---------- */
+function createWindow() {
+  const mac = process.platform === 'darwin';
+  win = new BrowserWindow({
+    width: 1120, height: 740, minWidth: 820, minHeight: 560,
+    title: 'LAN Drop', backgroundColor: BG, show: false,
+    titleBarStyle: mac ? 'hiddenInset' : 'hidden',
+    titleBarOverlay: mac ? false : { color: BG, symbolColor: '#8a918f', height: 44 },
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
+  });
+  win.setMenuBarVisibility(false);
+  win.loadFile(path.join(__dirname, 'ui', 'index.html'));
+  win.once('ready-to-show', () => win.show());
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.on('closed', () => { win = null; });
+}
+const push = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
+
+/* ---------- phone link ---------- */
+async function phoneInfo() {
+  const addrs = lanAddresses();
+  const ip = addrs[0] ? addrs[0].address : null;
+  if (!ip) return { url: null, qr: null, addresses: [] };
+  const url = `http://${ip}:${srv.port}/?k=${srv.phoneKey}`;
+  const qr = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0d0e0e', light: '#d3d8d6' } });
+  return { url, qr, ip, addresses: addrs.map((a) => a.address) };
+}
+
+/* ---------- start-up ---------- */
+async function startNetwork() {
+  srv = new TransferServer({
+    me, getFolder: () => settings.folder,
+    askAccept: (offer) => new Promise((resolve) => {
+      pendingOffers.set(offer.id, resolve);
+      push('offer', offer);
+      if (win && !win.isFocused()) {
+        win.flashFrame(true);
+        if (Notification.isSupported()) {
+          const n = new Notification({ title: `${offer.from.name} wants to send you ${offer.count === 1 ? 'a file' : offer.count + ' files'}`, body: offer.names.join(', '), silent: false });
+          n.on('click', () => { win.show(); win.focus(); }); n.show();
+        }
+      }
+    }),
+  });
+  srv.on('offer-gone', (oid) => { if (pendingOffers.has(oid)) { pendingOffers.get(oid)(false); pendingOffers.delete(oid); } push('offer-gone', oid); });
+  srv.on('transfer', (t) => push('transfer', t));
+  srv.on('shared', (l) => push('shared', l));
+  srv.on('phone', (p) => push('phone', p));
+  setInterval(() => push('phone', srv.phoneStatus()), 3000);
+  try { me.port = await srv.listen(TCP_PORT); } catch (e) { me.error = 'Could not open port ' + TCP_PORT + ': ' + e.message; return; }
+  disc = new Discovery(me, { port: UDP_PORT });
+  disc.on('change', (l) => push('peers', l));
+  disc.on('error', (e) => push('net-error', String(e.message || e)));
+  await disc.start();
+}
+
+/* ---------- IPC ---------- */
+ipcMain.handle('app:meta', async () => ({
+  platform: process.platform, version: app.getVersion(), me, folder: settings.folder,
+  peers: disc ? disc.list() : [], shared: srv ? srv.sharedList() : [], phone: srv ? srv.phoneStatus() : null,
+  link: srv && srv.port ? await phoneInfo() : null, error: me.error || null,
+}));
+ipcMain.handle('link:refresh', () => phoneInfo());
+ipcMain.handle('offer:answer', (_e, oid, ok) => { const r = pendingOffers.get(oid); if (r) { pendingOffers.delete(oid); r(!!ok); } if (win) win.flashFrame(false); });
+
+ipcMain.handle('send', (_e, peerId, paths) => {
+  const peer = disc && disc.peers.get(peerId);
+  if (!peer || !Array.isArray(paths) || !paths.length) return null;
+  const tid = crypto.randomBytes(6).toString('hex');
+  const ctl = new AbortController(); outgoing.set(tid, ctl);
+  send(peer, me, paths.filter((p) => typeof p === 'string'), (u) => push('transfer', { id: tid, dir: 'out', peer: peer.name, peerOs: peer.os, ...u }), ctl.signal)
+    .finally(() => outgoing.delete(tid));
+  return tid;
+});
+ipcMain.handle('cancel', (_e, tid) => { const c = outgoing.get(tid); if (c) c.abort(); });
+
+ipcMain.handle('pick', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], title: 'Choose files to send' });
+  return r.canceled ? [] : r.filePaths;
+});
+ipcMain.handle('phone:share', (_e, paths) => srv.share((paths || []).filter((p) => typeof p === 'string')));
+ipcMain.handle('phone:unshare', (_e, sid) => srv.unshare(sid));
+
+ipcMain.handle('folder:change', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: settings.folder, title: 'Save received files in' });
+  if (r.canceled) return settings.folder;
+  settings.folder = r.filePaths[0]; saveSettings(); return settings.folder;
+});
+ipcMain.handle('folder:open', async () => { fs.mkdirSync(settings.folder, { recursive: true }); return shell.openPath(settings.folder); });
+ipcMain.handle('show', (_e, p) => {
+  // Only things that landed in the receive folder.
+  if (typeof p !== 'string') return;
+  const rel = path.relative(settings.folder, p);
+  if (!rel.startsWith('..') && !path.isAbsolute(rel)) shell.showItemInFolder(p);
+});
+ipcMain.handle('name:set', (_e, name) => {
+  const n = String(name || '').trim().slice(0, 40);
+  if (!n) return me.name;
+  settings.name = me.name = n; saveSettings();
+  if (disc) disc.announce();
+  return n;
+});
+ipcMain.handle('peer:add', async (_e, address) => {
+  const ip = String(address || '').trim();
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return { error: 'Type an address like 192.168.1.20' };
+  const p = await probe(ip, TCP_PORT);
+  if (!p) return { error: `No LAN Drop at ${ip}` };
+  if (p.id === me.id) return { error: "That's this computer" };
+  disc.addManual(p); return { ok: true, name: p.name };
+});
+ipcMain.handle('open:url', (_e, url) => { if (/^https:\/\/github\.com\/XODpedro\//.test(url)) shell.openExternal(url); });
+
+/* ---------- app ---------- */
+// The window itself never talks to the internet; transfers run in this process.
+app.commandLine.appendSwitch('disable-component-update');
+app.commandLine.appendSwitch('disable-background-networking');
+
+app.whenReady().then(async () => {
+  settings = loadSettings(); saveSettings();
+  me = { id: settings.id, name: settings.name, os: platformName(), port: TCP_PORT };
+  session.defaultSession.setSpellCheckerEnabled(false);
+  session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_d, cb) => cb({ cancel: true }));
+  await startNetwork();
+  createWindow();
+});
+app.on('window-all-closed', () => { if (disc) disc.stop(); if (srv) srv.close(); app.quit(); });
+app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });

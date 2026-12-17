@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<title>LAN Drop</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <svg viewBox="0 0 20 20"><rect x="1" y="1" width="18" height="18" rx="5"/><path d="M10 5v7m0 0-3-3m3 3 3-3M6 15h8"/></svg>
+      LAN Drop
+    </div>
+    <div class="me">
+      <span class="muted">Visible as</span>
+      <button id="meName" class="name" title="Rename this computer"></button>
+      <span id="meAddr" class="muted"></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="left">
+      <div class="head">
+        <h2>Devices on this network</h2>
+        <button class="link" id="addIp">Add by IP</button>
+      </div>
+      <div class="devices" id="devices"></div>
+
+      <div class="head act-head"><h2>Activity</h2><button class="link" id="clear" hidden>Clear</button></div>
+      <ul class="activity" id="activity"><li class="none">Files you send and receive show up here.</li></ul>
+    </section>
+
+    <aside class="side">
+      <h2>Phone</h2>
+      <div class="qr" id="qr"></div>
+      <p class="qrtip" id="qrTip">Scan with your phone camera. Your phone must be on the same Wi-Fi.</p>
+      <div class="url" id="url"></div>
+      <h3>Waiting on your phone</h3>
+      <ul class="shared" id="shared"><li class="none">Drop files on the phone tile and open them on your phone.</li></ul>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <span class="muted">Saving to</span>
+    <button class="link path" id="folder" title="Open folder"></button>
+    <button class="link" id="changeFolder">Change</button>
+    <span class="sp"></span>
+    <span class="fa">Made by XODpedro</span>
+    <span class="fa" id="ver"></span>
+  </footer>
+
+  <div class="modal" id="offer" hidden>
+    <div class="card">
+      <div class="who"><span class="osic" id="ofIcon"></span><div><b id="ofName"></b><span class="muted" id="ofWhat"></span></div></div>
+      <ul class="names" id="ofNames"></ul>
+      <div class="acts"><button class="btn" id="ofNo">Decline</button><button class="btn go" id="ofYes">Accept</button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="ipBox" hidden>
+    <form class="card" id="ipForm">
+      <b>Add a device by IP</b>
+      <p class="muted small">Use this when the network hides devices from each other. The address is shown at the top of LAN Drop on the other computer.</p>
+      <input id="ipIn" placeholder="192.168.1.20" autocomplete="off" spellcheck="false">
+      <p class="err" id="ipErr"></p>
+      <div class="acts"><button type="button" class="btn" id="ipNo">Cancel</button><button class="btn go">Add</button></div>
+    </form>
+  </div>
+
+  <div class="dropcover" id="cover"></div>
+  <script src="app.js"></script>
+</body>
+</html>

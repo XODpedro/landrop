@@ -1,0 +1,108 @@
+{
+  "name": "landrop",
+  "productName": "LAN Drop",
+  "version": "0.1.0",
+  "description": "Send files between your computers and your phone over Wi-Fi. No cloud, no cables, no accounts.",
+  "main": "src/main.js",
+  "author": "XODpedro",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/XODpedro/landrop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/XODpedro/landrop.git"
+  },
+  "keywords": [
+    "file transfer",
+    "lan",
+    "wifi",
+    "airdrop",
+    "share",
+    "local network",
+    "electron",
+    "phone"
+  ],
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/core.test.js && node test/discovery.test.js",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win portable nsis --x64 --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.xodpedro.landrop",
+    "productName": "LAN Drop",
+    "copyright": "Made by XODpedro",
+    "artifactName": "LAN-Drop-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json",
+      "!test"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "LAN-Drop-${version}-portable.exe",
+      "unpackDirName": "LANDrop"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "LAN-Drop-${version}-setup.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "LAN Drop finds your other devices on this Wi-Fi to send them files."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "maintainer": "XODpedro",
+      "executableName": "landrop"
+    }
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

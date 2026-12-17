@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0e0e">
+<title>LAN Drop</title>
+<style>
+  :root { --bg:#0d0e0e; --s1:#131515; --s2:#191c1b; --ln:#232726; --ln2:#2c3130; --tx:#d3d8d6; --mu:#7b8381; --fa:#4b5250; --ok:#2f6b4a; --okt:#7fb595; --bad:#7a2f2f; --badt:#cf8383; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--tx); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; padding: max(18px, env(safe-area-inset-top)) 18px max(28px, env(safe-area-inset-bottom)); }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+  header svg { width: 26px; height: 26px; }
+  header b { font-size: 17px; font-weight: 600; }
+  .conn { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--mu); max-width: 60%; }
+  .conn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--okt); flex: none; box-shadow: 0 0 0 3px #7fb59522; }
+  .conn.off .dot { background: var(--badt); box-shadow: 0 0 0 3px #cf838322; }
+  .send { display: grid; place-items: center; gap: 6px; text-align: center; width: 100%; border: 1px dashed var(--ln2); background: var(--s1); border-radius: 16px; padding: 30px 16px; color: var(--tx); font: inherit; cursor: pointer; }
+  .send:active { background: var(--s2); }
+  .send .ic { width: 46px; height: 46px; border-radius: 12px; background: var(--ok); display: grid; place-items: center; margin-bottom: 6px; }
+  .send .ic svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .send b { font-size: 17px; font-weight: 600; }
+  .send small { color: var(--mu); font-size: 13.5px; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--mu); margin: 28px 0 8px; text-transform: none; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--ln); }
+  li:last-child { border-bottom: 0; }
+  .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sz { font-size: 13px; color: var(--mu); grid-column: 1; }
+  .btn { grid-row: 1 / span 2; grid-column: 2; border: 1px solid var(--ln2); background: var(--s2); color: var(--tx); border-radius: 10px; padding: 8px 14px; font: inherit; font-size: 14px; text-decoration: none; }
+  .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--s2); overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--okt); border-radius: 2px; transition: width .2s; }
+  .st { grid-row: 1 / span 2; grid-column: 2; font-size: 13px; color: var(--mu); }
+  .st.ok { color: var(--okt); } .st.bad { color: var(--badt); }
+  .empty { color: var(--fa); font-size: 14px; padding: 6px 0; }
+  footer { margin-top: 34px; font-size: 12px; color: var(--fa); text-align: center; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg viewBox="0 0 26 26" fill="none"><rect width="26" height="26" rx="7" fill="#2f6b4a"/><path d="M13 6.5v9m0 0-3.6-3.6M13 15.5l3.6-3.6M7.5 19.5h11" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <b>LAN Drop</b>
+    <div class="conn" id="conn"><i class="dot"></i><span id="pcName">Connecting…</span></div>
+  </header>
+
+  <button class="send" id="pick">
+    <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/></svg></div>
+    <b id="sendTitle">Send to computer</b>
+    <small>Photos, videos or any file. They go straight over your Wi-Fi.</small>
+  </button>
+  <input type="file" id="file" multiple>
+
+  <div id="upWrap" hidden><h2>Sending</h2><ul id="ups"></ul></div>
+
+  <h2 id="fromTitle">From computer</h2>
+  <ul id="shared"><li class="empty">Nothing here yet. Drop files on your phone in LAN Drop and they show up here.</li></ul>
+
+  <footer>Nothing goes through the internet. Made by XODpedro</footer>
+</div>
+<script>
+(() => {
+  const key = new URLSearchParams(location.search).get('k') || '';
+  const $ = (s) => document.getElementById(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (b) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1000 && i < 4) { b /= 1000; i++; } return (i ? b.toFixed(b < 10 ? 1 : 0) : b) + ' ' + u[i]; };
+  let pc = 'computer', lastJson = '';
+
+  async function poll() {
+    try {
+      const r = await fetch('/api/phone/state', { headers: { 'x-key': key }, cache: 'no-store' });
+      if (!r.ok) throw 0;
+      const s = await r.json();
+      pc = s.name; $('conn').classList.remove('off'); $('pcName').textContent = s.name;
+      $('sendTitle').textContent = 'Send to ' + s.name; $('fromTitle').textContent = 'From ' + s.name;
+      const j = JSON.stringify(s.shared);
+      if (j !== lastJson) {
+        lastJson = j;
+        $('shared').innerHTML = s.shared.length ? s.shared.map((f) => `<li><span class="nm">${esc(f.name)}</span><span class="sz">${fmt(f.size)}</span><a class="btn" href="/api/phone/file/${encodeURIComponent(f.id)}?k=${encodeURIComponent(key)}" download="${esc(f.name)}">Download</a></li>`).join('')
+          : '<li class="empty">Nothing here yet. Drop files on your phone in LAN Drop and they show up here.</li>';
+      }
+    } catch { $('conn').classList.add('off'); $('pcName').textContent = "Can't reach " + pc; }
+  }
+  poll(); setInterval(poll, 2000);
+
+  $('pick').onclick = () => $('file').click();
+  const queue = []; let busy = false;
+  $('file').onchange = (e) => {
+    for (const f of e.target.files) {
+      const li = document.createElement('li');
+      li.innerHTML = `<span class="nm">${esc(f.name)}</span><span class="sz">${fmt(f.size)}</span><span class="st">Waiting</span><div class="bar"><i></i></div>`;
+      $('ups').prepend(li); queue.push({ f, li });
+    }
+    $('upWrap').hidden = false; e.target.value = ''; next();
+  };
+  const batch = Math.random().toString(36).slice(2);
+  let n = 0;
+  function next() {
+    if (busy || !queue.length) return;
+    busy = true;
+    const { f, li } = queue.shift();
+    const st = li.querySelector('.st'), bar = li.querySelector('.bar i');
+    const x = new XMLHttpRequest();
+    x.open('PUT', `/api/phone/upload?name=${encodeURIComponent(f.name)}&size=${f.size}&batch=${batch}-${n++}`);
+    x.setRequestHeader('x-key', key);
+    x.upload.onprogress = (ev) => { const p = ev.lengthComputable ? ev.loaded / ev.total : 0; bar.style.width = (p * 100).toFixed(1) + '%'; st.textContent = Math.round(p * 100) + '%'; };
+    const end = (ok) => { st.textContent = ok ? 'Sent' : 'Failed'; st.className = 'st ' + (ok ? 'ok' : 'bad'); bar.style.width = ok ? '100%' : bar.style.width; busy = false; next(); };
+    x.onload = () => end(x.status === 200);
+    x.onerror = () => end(false);
+    x.send(f);
+  }
+})();
+</script>
+</body>
+</html>
