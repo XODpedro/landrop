@@ -1,7 +1,7 @@
 {
   "name": "landrop",
   "productName": "LAN Drop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Send files between your computers and your phone over Wi-Fi. No cloud, no cables, no accounts.",
   "main": "src/main.js",
   "author": "XODpedro",
