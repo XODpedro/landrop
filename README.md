@@ -18,6 +18,7 @@ No cloud, no cables, no accounts. Windows, macOS and Linux.
 - **Computer to computer.** Open LAN Drop on two computers on the same network and they find each other. Drop files or whole folders on a device and they go straight across.
 - **You stay in control.** Nothing lands on your computer until you press **Accept**.
 - **Phone, no app needed.** Scan the QR code with your phone camera. Your phone can send photos and files to the computer, and download anything you drop on the phone tile.
+- **Works even when the router keeps devices apart.** On Windows, LAN Drop can turn on the PC's own Wi-Fi (mobile hotspot) and show two QR codes: one to join it, one to open LAN Drop. Still no internet needed.
 - **Fast.** Files go directly over your local network at full Wi-Fi or cable speed. A 1 GB video takes seconds, not minutes.
 - **Private.** Nothing goes through the internet. There is no server, no sign-up and no tracking.
 
@@ -73,7 +74,9 @@ Get the latest version from [Releases](https://github.com/XODpedro/landrop/relea
 
 1. **Windows Firewall.** Click **Allow LAN Drop in Windows Firewall** under the QR code. It only lets in devices from your local network.
 2. **Same network.** Both devices must be on the same Wi-Fi, without a VPN.
-3. **Client isolation.** Many home routers, guest networks, offices and universities keep Wi-Fi devices apart, so they can't talk to each other. Turn off "client isolation" / "AP isolation" in the router, connect the computer to the router by cable, or turn on your phone's hotspot and connect the computer to it.
+3. **Client isolation.** Many home routers, guest networks, offices and universities keep Wi-Fi devices apart, so they can't talk to each other.
+   - **On Windows:** click **Use this PC's own Wi-Fi**. Scan the first QR code to join the PC's Wi-Fi, then the second to open LAN Drop. LAN Drop turns the hotspot off again when you close it.
+   - **Anywhere:** turn off "client isolation" / "AP isolation" in the router, connect the computer to the router by cable, or turn on your phone's hotspot and connect the computer to it.
 
 You can also use **Add by IP** with the address shown at the top of the other computer.
 
@@ -96,6 +99,7 @@ src/
     discovery.js   UDP "I'm here" messages
     server.js      offers, uploads, phone page and phone API
     client.js      sending files and folders
+    hotspot.js     Windows mobile hotspot (WinRT tethering API)
     util.js        network addresses, safe file names
   phone/index.html the page your phone opens
   ui/              the desktop window
