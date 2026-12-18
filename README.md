@@ -23,6 +23,9 @@ No cloud, no cables, no accounts. Windows, macOS and Linux.
 
 ## Screenshots
 
+<p align="center"><img src="docs/windows.png" alt="LAN Drop on Windows 11 receiving photos from an iPhone" width="860"></p>
+<p align="center"><sub>On Windows 11, right after receiving two photos from an iPhone.</sub></p>
+
 <p align="center"><img src="docs/desktop.png" alt="LAN Drop window with a computer and a phone connected" width="820"></p>
 
 <table>
@@ -36,7 +39,7 @@ No cloud, no cables, no accounts. Windows, macOS and Linux.
 </tr>
 </table>
 
-<sub>Screenshots from a test run with two computers and an iPhone.</sub>
+<sub>From a test run with two computers and an iPhone.</sub>
 
 ## Download
 
