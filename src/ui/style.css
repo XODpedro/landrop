@@ -114,3 +114,6 @@ button.dev:hover { border-color: var(--ln2); transform: translateY(-1px); }
 .card input { background: var(--bg); border: 1px solid var(--ln2); border-radius: 8px; padding: 9px 12px; outline: none; font-family: ui-monospace, Consolas, monospace; }
 .card .err { color: var(--badt); font-size: 12.5px; min-height: 1em; margin-top: -6px; }
 .dropcover { display: none; }
+.fw { margin-top: 10px; font-size: 12.5px; line-height: 1.6; }
+.fw .link { padding: 0; color: var(--okt); text-align: left; } .fw .link:hover { background: none; text-decoration: underline; }
+.fwmsg { display: block; color: var(--mu); }

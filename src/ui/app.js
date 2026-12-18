@@ -135,6 +135,7 @@
   /* ---------- phone ---------- */
   let lastUrl = null;
   function renderLink(link) {
+    if (link === null && meta && !meta.link && !meta.error && !meta._started) { meta._started = true; $('#qr').className = 'qr off'; $('#qr').textContent = 'Starting…'; return; }
     if (!link || !link.url) {
       $('#qr').className = 'qr off'; $('#qr').textContent = 'Not connected to a network. Join Wi-Fi to use your phone.';
       $('#url').textContent = ''; $('#meAddr').textContent = ''; lastUrl = null; return;
@@ -153,6 +154,12 @@
   api.onShared((l) => { shared = l; renderShared(); });
   api.onPhone((p) => { const changed = !!p !== !!phone || (p && phone && p.name !== phone.name); phone = p; if (changed) renderDevices(); });
   setInterval(async () => renderLink(await api.refreshLink()), 15000);
+
+  $('#fwBtn').onclick = async () => {
+    $('#fwMsg').textContent = 'Windows will ask you to allow this…';
+    const r = await api.fixFirewall();
+    $('#fwMsg').textContent = r.ok ? 'Done. Scan the code again on your phone.' : r.error === 'Cancelled' ? 'Cancelled.' : r.error;
+  };
 
   /* ---------- this computer ---------- */
   $('#meName').onclick = () => {
@@ -187,6 +194,7 @@
   /* ---------- start ---------- */
   api.onPeers((l) => { peers = l; renderDevices(); });
   api.onNetError((m) => { if (meta) { meta.error = m; renderDevices(); } });
+  api.onNetReady((r) => { if (meta) { meta.error = r.error; } renderLink(r.link); renderDevices(); });
   (async () => {
     meta = await api.meta();
     document.body.classList.add(meta.platform === 'darwin' ? 'mac' : meta.platform === 'win32' ? 'win' : 'linux');
@@ -194,6 +202,7 @@
     $('#folder').textContent = meta.folder; $('#folder').title = meta.folder;
     $('#ver').textContent = 'v' + meta.version;
     peers = meta.peers; phone = meta.phone; shared = meta.shared;
+    $('#fw').hidden = meta.platform !== 'win32';
     renderLink(meta.link); renderDevices(); renderShared(); renderActivity();
   })();
 })();

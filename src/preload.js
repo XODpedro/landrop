@@ -17,8 +17,9 @@ contextBridge.exposeInMainWorld('ld', {
   show: (p) => ipcRenderer.invoke('show', p),
   setName: (n) => ipcRenderer.invoke('name:set', n),
   addPeer: (ip) => ipcRenderer.invoke('peer:add', ip),
+  fixFirewall: () => ipcRenderer.invoke('firewall:fix'),
   openUrl: (u) => ipcRenderer.invoke('open:url', u),
   pathFor: (file) => webUtils.getPathForFile(file),
   onPeers: on('peers'), onOffer: on('offer'), onOfferGone: on('offer-gone'), onTransfer: on('transfer'),
-  onShared: on('shared'), onPhone: on('phone'), onNetError: on('net-error'),
+  onShared: on('shared'), onPhone: on('phone'), onNetError: on('net-error'), onNetReady: on('net-ready'),
 });

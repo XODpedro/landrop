@@ -18,11 +18,24 @@ const outgoing = new Map();        // transfer id -> AbortController
 
 // A second profile (for testing two copies on one machine).
 if (process.env.LANDROP_PROFILE) app.setPath('userData', path.resolve(process.env.LANDROP_PROFILE));
+// A short log in the settings folder, to see what happened if the window never shows.
+let logFile = null;
+function log(...a) {
+  try {
+    if (!logFile) { logFile = path.join(app.getPath('userData'), 'log.txt'); if (fs.existsSync(logFile) && fs.statSync(logFile).size > 200_000) fs.rmSync(logFile); }
+    fs.appendFileSync(logFile, `${new Date().toISOString()} [${process.pid}] ${a.map((x) => (x instanceof Error ? x.stack : typeof x === 'string' ? x : JSON.stringify(x))).join(' ')}\n`);
+  } catch {}
+}
+process.on('uncaughtException', (e) => log('uncaught', e));
+process.on('unhandledRejection', (e) => log('unhandled', e));
+
 const firstCopy = app.requestSingleInstanceLock();
+log('start', { version: app.getVersion(), firstCopy, platform: process.platform });
 if (!firstCopy) app.quit();
 // Opening LAN Drop again brings the running window back, even if it was hidden or minimized.
 app.on('second-instance', () => {
-  if (!win || win.isDestroyed()) { createWindow(); return; }
+  log('second-instance', { hasWindow: !!(win && !win.isDestroyed()), visible: !!(win && !win.isDestroyed() && win.isVisible()) });
+  if (!win || win.isDestroyed()) { if (settings) createWindow(); return; }
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
 });
@@ -59,7 +72,9 @@ function createWindow() {
   });
   win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { win.show(); log('window shown'); });
+  // Fallback: show it even if the page is slow to paint.
+  setTimeout(() => { if (win && !win.isDestroyed() && !win.isVisible()) { log('show fallback'); win.show(); } }, 4000);
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.on('closed', () => { win = null; });
@@ -158,6 +173,29 @@ ipcMain.handle('peer:add', async (_e, address) => {
   if (p.id === me.id) return { error: "That's this computer" };
   disc.addManual(p); return { ok: true, name: p.name };
 });
+// Windows: let devices on the local network reach LAN Drop. Removes old rules for this
+// exe first (a dismissed firewall prompt leaves a "block" rule, and block always wins).
+ipcMain.handle('firewall:fix', async () => {
+  if (process.platform !== 'win32') return { error: 'Only needed on Windows' };
+  const exe = process.execPath;
+  if (/["%&|<>^\r\n]/.test(exe)) return { error: 'Unusual install path' };
+  const script = path.join(os.tmpdir(), 'landrop-firewall.cmd');
+  fs.writeFileSync(script, [
+    '@echo off',
+    `netsh advfirewall firewall delete rule name=all program="${exe}"`,
+    `netsh advfirewall firewall add rule name="LAN Drop" dir=in action=allow program="${exe}" enable=yes profile=any remoteip=localsubnet protocol=tcp`,
+    `netsh advfirewall firewall add rule name="LAN Drop" dir=in action=allow program="${exe}" enable=yes profile=any remoteip=localsubnet protocol=udp`,
+  ].join('\r\n'));
+  const { execFile } = require('child_process');
+  return new Promise((resolve) => {
+    // Windows asks the person to approve (UAC); nothing happens without their yes.
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `try { $p = Start-Process -FilePath '${script.replace(/'/g, "''")}' -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode } catch { exit 1223 }`], { windowsHide: true }, (err) => {
+      try { fs.rmSync(script, { force: true }); } catch {}
+      log('firewall fix', err ? String(err.code) : 'ok');
+      resolve(err ? { error: err.code === 1223 ? 'Cancelled' : 'Could not change the firewall' } : { ok: true });
+    });
+  });
+});
 ipcMain.handle('open:url', (_e, url) => { if (/^https:\/\/github\.com\/XODpedro\//.test(url)) shell.openExternal(url); });
 
 /* ---------- app ---------- */
@@ -171,8 +209,19 @@ app.whenReady().then(async () => {
   me = { id: settings.id, name: settings.name, os: platformName(), port: TCP_PORT };
   session.defaultSession.setSpellCheckerEnabled(false);
   session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (_d, cb) => cb({ cancel: true }));
-  await startNetwork();
+  log('ready', { folder: settings.folder });
+  // Window first, so it always appears; the network starts right after.
   createWindow();
+  try { await startNetwork(); log('network', { port: me.port, error: me.error || null, addresses: lanAddresses().map((a) => a.name + ' ' + a.address) }); }
+  catch (e) { me.error = String(e.message || e); log('network failed', e); }
+  push('peers', disc ? disc.list() : []);
+  push('net-ready', { link: srv && srv.port ? await phoneInfo() : null, error: me.error || null });
 });
-app.on('window-all-closed', () => { if (disc) disc.stop(); if (srv) srv.close(); app.quit(); });
+app.on('window-all-closed', () => {
+  log('quit');
+  try { if (disc) disc.stop(); if (srv) srv.close(); } catch (e) { log('stop failed', e); }
+  app.quit();
+  // Never stay running without a window.
+  setTimeout(() => app.exit(0), 1500).unref();
+});
 app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
