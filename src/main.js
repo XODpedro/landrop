@@ -18,8 +18,14 @@ const outgoing = new Map();        // transfer id -> AbortController
 
 // A second profile (for testing two copies on one machine).
 if (process.env.LANDROP_PROFILE) app.setPath('userData', path.resolve(process.env.LANDROP_PROFILE));
-if (!app.requestSingleInstanceLock()) app.quit();
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+const firstCopy = app.requestSingleInstanceLock();
+if (!firstCopy) app.quit();
+// Opening LAN Drop again brings the running window back, even if it was hidden or minimized.
+app.on('second-instance', () => {
+  if (!win || win.isDestroyed()) { createWindow(); return; }
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+});
 
 /* ---------- settings ---------- */
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -160,6 +166,7 @@ app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-background-networking');
 
 app.whenReady().then(async () => {
+  if (!firstCopy) return;
   settings = loadSettings(); saveSettings();
   me = { id: settings.id, name: settings.name, os: platformName(), port: TCP_PORT };
   session.defaultSession.setSpellCheckerEnabled(false);
