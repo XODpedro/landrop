@@ -66,7 +66,13 @@ Get the latest version from [Releases](https://github.com/XODpedro/landrop/relea
 2. Tap **Send to …** to pick photos or files. They arrive on the computer right away.
 3. Drop files on the **phone tile** on the computer. They appear on your phone under **From …**, ready to download.
 
-**Devices don't show up?** Some networks (guest Wi-Fi, some offices and universities) block devices from seeing each other. Check that both are on the same network and that a VPN isn't on. You can also use **Add by IP** with the address shown at the top of the other computer.
+**Devices don't show up, or the phone says it can't connect?**
+
+1. **Windows Firewall.** Click **Allow LAN Drop in Windows Firewall** under the QR code. It only lets in devices from your local network.
+2. **Same network.** Both devices must be on the same Wi-Fi, without a VPN.
+3. **Client isolation.** Many home routers, guest networks, offices and universities keep Wi-Fi devices apart, so they can't talk to each other. Turn off "client isolation" / "AP isolation" in the router, connect the computer to the router by cable, or turn on your phone's hotspot and connect the computer to it.
+
+You can also use **Add by IP** with the address shown at the top of the other computer.
 
 ## How it works
 
