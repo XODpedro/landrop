@@ -4,7 +4,12 @@ on:
   # Publishing a release on github.com creates its tag, which triggers this.
   push:
     tags: ['v*']
+  # Or run it by hand to rebuild the files of an existing release.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to add the files to (for example v0.1.0)
+        required: false
 
 permissions:
   contents: write
@@ -46,7 +51,7 @@ jobs:
   attach:
     # Adds the built files to the release that triggered the run (or to the tag's release).
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -55,5 +60,5 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: out/*
