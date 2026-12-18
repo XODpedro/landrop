@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld('ld', {
   show: (p) => ipcRenderer.invoke('show', p),
   setName: (n) => ipcRenderer.invoke('name:set', n),
   addPeer: (ip) => ipcRenderer.invoke('peer:add', ip),
+  hotspotOn: () => ipcRenderer.invoke('hotspot:start'),
+  hotspotOff: () => ipcRenderer.invoke('hotspot:stop'),
   fixFirewall: () => ipcRenderer.invoke('firewall:fix'),
   openUrl: (u) => ipcRenderer.invoke('open:url', u),
   pathFor: (file) => webUtils.getPathForFile(file),

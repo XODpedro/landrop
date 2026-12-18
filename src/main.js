@@ -9,6 +9,7 @@ const { Discovery } = require('./core/discovery');
 const { TransferServer } = require('./core/server');
 const { send, probe } = require('./core/client');
 const { lanAddresses, platformName } = require('./core/util');
+const hotspot = require('./core/hotspot');
 
 const BG = '#0d0e0e';
 const UDP_PORT = 47820, TCP_PORT = 47821;
@@ -82,13 +83,28 @@ function createWindow() {
 const push = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 
 /* ---------- phone link ---------- */
+const qrSvg = (text) => QRCode.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0d0e0e', light: '#d3d8d6' } });
+let hs = null;   // hotspot state while this PC shares its own Wi-Fi: { ssid, passphrase, ip, startedByUs }
+
 async function phoneInfo() {
   const addrs = lanAddresses();
-  const ip = addrs[0] ? addrs[0].address : null;
+  const ip = hs && hs.ip ? hs.ip : addrs[0] ? addrs[0].address : null;
   if (!ip) return { url: null, qr: null, addresses: [] };
   const url = `http://${ip}:${srv.port}/?k=${srv.phoneKey}`;
-  const qr = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0d0e0e', light: '#d3d8d6' } });
-  return { url, qr, ip, addresses: addrs.map((a) => a.address) };
+  const out = { url, qr: await qrSvg(url), ip, addresses: addrs.map((a) => a.address) };
+  if (hs) out.hotspot = { ssid: hs.ssid, passphrase: hs.passphrase, qr: await qrSvg(hotspot.wifiQrText(hs.ssid, hs.passphrase)) };
+  return out;
+}
+
+/** The address of this PC on its own hotspot (Windows uses 192.168.137.1). */
+async function hotspotIp() {
+  if (process.env.LANDROP_FAKE_HOTSPOT) return lanAddresses()[0] ? lanAddresses()[0].address : null;
+  for (let i = 0; i < 20; i++) {
+    const a = lanAddresses().find((x) => /^192\.168\.137\./.test(x.address));
+    if (a) return a.address;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return null;
 }
 
 /* ---------- start-up ---------- */
@@ -126,6 +142,23 @@ ipcMain.handle('app:meta', async () => ({
   link: srv && srv.port ? await phoneInfo() : null, error: me.error || null,
 }));
 ipcMain.handle('link:refresh', () => phoneInfo());
+
+ipcMain.handle('hotspot:start', async () => {
+  const r = await hotspot.run('start');
+  log('hotspot start', { ok: r.ok, error: r.error, detail: r.detail, state: r.state });
+  if (!r.ok) return { error: hotspot.explain(r) };
+  const ip = await hotspotIp();
+  if (!ip) { if (r.startedByUs) hotspot.run('stop'); return { error: "The hotspot started, but this computer didn't get its address on it. Try again." }; }
+  hs = { ssid: r.ssid, passphrase: r.passphrase, ip, startedByUs: !!r.startedByUs };
+  if (disc) disc.announce();
+  return { link: await phoneInfo() };
+});
+ipcMain.handle('hotspot:stop', async () => {
+  const mine = hs && hs.startedByUs;
+  hs = null;
+  if (mine) { const r = await hotspot.run('stop'); log('hotspot stop', { ok: r.ok, error: r.error }); }
+  return { link: await phoneInfo() };
+});
 ipcMain.handle('offer:answer', (_e, oid, ok) => { const r = pendingOffers.get(oid); if (r) { pendingOffers.delete(oid); r(!!ok); } if (win) win.flashFrame(false); });
 
 ipcMain.handle('send', (_e, peerId, paths) => {
@@ -219,7 +252,11 @@ app.whenReady().then(async () => {
 });
 app.on('window-all-closed', () => {
   log('quit');
+  // Turn off the hotspot if LAN Drop turned it on.
+  let stopping = null;
+  if (hs && hs.startedByUs) { hs = null; stopping = hotspot.run('stop', 8000); }
   try { if (disc) disc.stop(); if (srv) srv.close(); } catch (e) { log('stop failed', e); }
+  if (stopping) { stopping.finally(() => app.quit()); setTimeout(() => app.exit(0), 9000).unref(); return; }
   app.quit();
   // Never stay running without a window.
   setTimeout(() => app.exit(0), 1500).unref();

@@ -14,7 +14,8 @@ function lanAddresses() {
       const ip = a.address.split('.').map(Number), mask = a.netmask.split('.').map(Number);
       const broadcast = ip.map((b, i) => (b & mask[i]) | (~mask[i] & 255)).join('.');
       // Virtual adapters (VPN, VirtualBox, WSL, Docker) go last.
-      const virtual = /(vbox|virtual|vmware|vethernet|wsl|docker|br-|veth|utun|tun|tap|zerotier|tailscale|hamachi|loopback)/i.test(name);
+      // Windows' own hotspot (192.168.137.x) also goes last: phones only use it in hotspot mode.
+      const virtual = /(vbox|virtual|vmware|vethernet|wsl|docker|br-|veth|utun|tun|tap|zerotier|tailscale|hamachi|loopback)/i.test(name) || /^192\.168\.137\./.test(a.address);
       const priv = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address);
       out.push({ name, address: a.address, netmask: a.netmask, broadcast, score: (virtual ? 0 : 2) + (priv ? 1 : 0) });
     }

@@ -140,8 +140,17 @@
       $('#qr').className = 'qr off'; $('#qr').textContent = 'Not connected to a network. Join Wi-Fi to use your phone.';
       $('#url').textContent = ''; $('#meAddr').textContent = ''; lastUrl = null; return;
     }
-    if (link.url === lastUrl) return;
-    lastUrl = link.url;
+    const hsOn = !!link.hotspot;
+    $('#normBox').hidden = hsOn; $('#hsBox').hidden = !hsOn;
+    const key = link.url + (hsOn ? '|' + link.hotspot.ssid + '|' + link.hotspot.passphrase : '');
+    if (key === lastUrl) return;
+    lastUrl = key;
+    if (hsOn) {
+      $('#hsQr').innerHTML = link.hotspot.qr; $('#hsSsid').textContent = link.hotspot.ssid; $('#hsPass').textContent = link.hotspot.passphrase;
+      $('#hsUrlQr').innerHTML = link.qr; $('#hsUrl').textContent = link.url.replace(/\?k=.*/, '');
+      $('#meAddr').textContent = '· ' + link.ip;
+      return;
+    }
     $('#qr').className = 'qr'; $('#qr').innerHTML = link.qr;
     $('#url').textContent = link.url.replace(/\?k=.*/, '');
     $('#meAddr').textContent = '· ' + link.ip;
@@ -159,6 +168,19 @@
     $('#fwMsg').textContent = 'Windows will ask you to allow this…';
     const r = await api.fixFirewall();
     $('#fwMsg').textContent = r.ok ? 'Done. Scan the code again on your phone.' : r.error === 'Cancelled' ? 'Cancelled.' : r.error;
+  };
+
+  $('#hsOn').onclick = async () => {
+    $('#hsOn').disabled = true; $('#hsMsg').textContent = 'Starting the hotspot…';
+    const r = await api.hotspotOn();
+    $('#hsOn').disabled = false;
+    if (r.error) { $('#hsMsg').textContent = r.error; return; }
+    $('#hsMsg').textContent = ''; renderLink(r.link);
+  };
+  $('#hsOff').onclick = async () => {
+    $('#hsOff').disabled = true;
+    const r = await api.hotspotOff();
+    $('#hsOff').disabled = false; lastUrl = null; renderLink(r.link);
   };
 
   /* ---------- this computer ---------- */
@@ -203,6 +225,8 @@
     $('#ver').textContent = 'v' + meta.version;
     peers = meta.peers; phone = meta.phone; shared = meta.shared;
     $('#fw').hidden = meta.platform !== 'win32';
+    $('#hsOffer').hidden = meta.platform !== 'win32';
+    $('#isoTxt').hidden = meta.platform === 'win32';
     renderLink(meta.link); renderDevices(); renderShared(); renderActivity();
   })();
 })();

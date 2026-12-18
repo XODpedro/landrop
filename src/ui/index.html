@@ -33,11 +33,27 @@
 
     <aside class="side">
       <h2>Phone</h2>
-      <div class="qr" id="qr"></div>
-      <p class="qrtip" id="qrTip">Scan with your phone camera. Your phone must be on the same Wi-Fi.</p>
-      <div class="url" id="url"></div>
-      <div class="fw" id="fw" hidden><span class="muted">Phone can't connect?</span> <button class="link" id="fwBtn">Allow LAN Drop in Windows Firewall</button><span class="fwmsg" id="fwMsg"></span></div>
-      <p class="iso">Still nothing? Some routers keep Wi-Fi devices apart (client isolation). Turn it off in the router, connect the computer by cable, or use your phone's hotspot.</p>
+      <div id="normBox">
+        <div class="qr" id="qr"></div>
+        <p class="qrtip" id="qrTip">Scan with your phone camera. Your phone must be on the same Wi-Fi.</p>
+        <div class="url" id="url"></div>
+        <div class="fw" id="fw" hidden><span class="muted">Phone can't connect?</span> <button class="link" id="fwBtn">Allow LAN Drop in Windows Firewall</button><span class="fwmsg" id="fwMsg"></span></div>
+        <p class="iso" id="isoTxt">Still nothing? Some routers keep Wi-Fi devices apart (client isolation). Turn it off in the router, connect the computer by cable, or use your phone's hotspot.</p>
+        <div class="hsoffer" id="hsOffer" hidden>
+          <p class="iso">Still nothing? Your router may keep Wi-Fi devices apart. This computer can make its own Wi-Fi for your phone instead.</p>
+          <button class="btn" id="hsOn">Use this PC's own Wi-Fi</button>
+          <span class="fwmsg" id="hsMsg"></span>
+        </div>
+      </div>
+      <div id="hsBox" hidden>
+        <div class="step"><b>1</b><span>Join this PC's Wi-Fi</span></div>
+        <div class="qr small" id="hsQr"></div>
+        <dl class="wifi"><dt>Network</dt><dd id="hsSsid"></dd><dt>Password</dt><dd id="hsPass"></dd></dl>
+        <div class="step"><b>2</b><span>Then open LAN Drop</span></div>
+        <div class="qr small" id="hsUrlQr"></div>
+        <div class="url" id="hsUrl"></div>
+        <button class="btn hsoff" id="hsOff">Stop sharing Wi-Fi</button>
+      </div>
       <h3>Waiting on your phone</h3>
       <ul class="shared" id="shared"><li class="none">Drop files on the phone tile and open them on your phone.</li></ul>
     </aside>
